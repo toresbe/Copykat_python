@@ -1,0 +1,19 @@
+Package: copykat
+Type: Package
+Title: CopyKAT's copykat(), Computed by CopyKAT-Py
+Version: 1.2.5.9000
+Authors@R: c(
+    person("Tore", "Sinding Bekkedal", role = c("aut", "cre"), email = "toresbe@users.noreply.github.com"),
+    person("Ruli", "Gao", role = "ctb", comment = "author of CopyKAT-R, whose interface and output files this package reproduces"))
+Description: A drop-in replacement for the copykat() function of CopyKAT-R
+    (github.com/navinlabcode/copykat). It takes the same arguments, writes the
+    same files to the working directory and returns the same list, but the
+    computation runs in CopyKAT-Py, a Python port that reproduces CopyKAT-R's
+    decisions. Set options(copykat.r_version = "1.1.0") or the environment
+    variable COPYKAT_R_VERSION to match CopyKAT-R 1.1.0 instead of 1.2.5.
+License: GPL-2
+Encoding: UTF-8
+Depends: R (>= 4.1)
+Imports: Matrix, methods, utils
+Suggests: testthat
+SystemRequirements: Python (>= 3.10) with copykat-py installed

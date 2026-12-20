@@ -79,6 +79,22 @@ uses this package's fastest settings, which move some calls. See
 [verify/](verify/README.md) for the script that runs CopyKAT-R and this package
 side by side and compares every step.
 
+### From R, in place of CopyKAT-R
+
+`r-package/copykat` is an R package named `copykat` whose `copykat()` takes
+CopyKAT-R's arguments, writes CopyKAT-R's files and returns CopyKAT-R's list,
+with the computation done here. Existing R scripts run unchanged:
+
+```r
+remotes::install_github("toresbe/Copykat_python", subdir = "r-package/copykat")
+Sys.setenv(COPYKAT_PYTHON = "/path/to/python", COPYKAT_R_VERSION = "1.1.0")  # default 1.2.5
+library(copykat)
+res <- copykat(rawmat = counts, id.type = "E", sam.name = "sample1", n.cores = 4)
+```
+
+[docs/openscpca.md](docs/openscpca.md) shows how an OpenScPCA module would switch
+to it, and the comparison with CopyKAT-R behind it.
+
 ### Terminal — `copykat_matrix` / `copykat-py`
 
 **CSV or TSV matrix:**

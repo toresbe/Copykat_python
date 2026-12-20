@@ -14,6 +14,7 @@ Faithfully reimplements the R copykat() function workflow:
 
 import logging
 import time
+from collections.abc import Collection
 from dataclasses import asdict
 
 import numpy as np
@@ -89,6 +90,7 @@ def copykat(
     anchor: AnchorStrategy = AnchorStrategy.SIGMA,
     final_call: FinalCallStrategy = FinalCallStrategy.CLUSTERS,
     dump_stages: str | None = None,
+    dump_stages_only: Collection[str] | None = None,
     profile: str | NumericsProfile = DEFAULT_PROFILE,
     r_version: str | None = None,
 ) -> CopyKATResult:
@@ -148,6 +150,9 @@ def copykat(
     dump_stages : str or None
         Directory to write intermediate results to, in the format of
         ``verify/r/run_copykat.R``, for stage-by-stage comparison with CopyKAT-R.
+    dump_stages_only : collection of str or None
+        With ``dump_stages``: write only these top-level stages (for example
+        ``{"bins"}``). ``None`` writes them all.
     profile : str or NumericsProfile
         Which implementation's results to reproduce: ``"r"`` (default, CopyKAT-R) or
         ``"experimental"`` (this package's fastest settings, which move some calls).
@@ -217,7 +222,7 @@ def copykat(
             },
         )
 
-        _stages.configure(dump_stages)
+        _stages.configure(dump_stages, only=dump_stages_only)
         logger.info("running copykat-py v1.0.0")
 
         # =========================================================================

@@ -7,18 +7,23 @@ value, numbers as raw little-endian float64 in ``values.f64``, text one entry pe
 in ``values.txt``, the shape in ``shape.txt``, and row/column names alongside.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 _DIRECTORY: list[Path | None] = [None]
+_ONLY: list[frozenset[str] | None] = [None]
 
 
-def configure(directory: str | Path | None) -> None:
-    """Write stages under ``directory`` from now on; ``None`` turns dumping off."""
+def configure(directory: str | Path | None, only: Collection[str] | None = None) -> None:
+    """Write stages under ``directory`` from now on; ``None`` turns dumping off.
+
+    ``only`` limits dumping to the named top-level stages (for example ``{"bins"}``).
+    """
     _DIRECTORY[0] = None if directory is None else Path(directory)
+    _ONLY[0] = None if only is None else frozenset(only)
 
 
 def enabled() -> bool:
@@ -39,6 +44,9 @@ def save(
     """
     root = _DIRECTORY[0]
     if root is None or value is None:
+        return
+    only = _ONLY[0]
+    if only is not None and path.split("/", 1)[0] not in only:
         return
     if isinstance(value, Mapping):
         for key, item in value.items():

@@ -1,0 +1,4 @@
+export(copykat)
+export(copykat_backend)
+importFrom(methods, as)
+importFrom(utils, read.delim, read.table, write.table)
