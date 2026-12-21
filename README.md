@@ -86,7 +86,7 @@ CopyKAT-R's arguments, writes CopyKAT-R's files and returns CopyKAT-R's list,
 with the computation done here. Existing R scripts run unchanged:
 
 ```r
-remotes::install_github("toresbe/Copykat_python", subdir = "r-package/copykat")
+remotes::install_github("toresbe/Copykat_python@openscpca-dropin", subdir = "r-package/copykat")
 Sys.setenv(COPYKAT_PYTHON = "/path/to/python", COPYKAT_R_VERSION = "1.1.0")  # default 1.2.5
 library(copykat)
 res <- copykat(rawmat = counts, id.type = "E", sam.name = "sample1", n.cores = 4)

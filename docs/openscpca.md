@@ -8,6 +8,14 @@ runs in this package (CopyKAT-Py) with its `r` profile, which makes the same
 decisions as CopyKAT-R. A module switches by changing its lock files and two
 lines of its Dockerfile; its R scripts stay as they are.
 
+## Where it lives
+
+The drop-in is kept on its own branch, `openscpca-dropin`, apart from `main`, so
+changes to `main` never reach OpenScPCA by surprise. Modules pin an exact commit
+of that branch: renv records it as `RemoteSha`, and the pip line names the same
+commit. Use the same commit for both, since the R package and the Python package
+are versioned together.
+
 ## What a module changes
 
 Three changes, shown for `cell-type-ETP-ALL-03`, which runs CopyKAT-R 1.1.0 in its
@@ -17,7 +25,7 @@ CI workflow and already has a conda environment with Python 3.11.
 is to let renv write it:
 
 ```r
-renv::install("toresbe/Copykat_python/r-package/copykat@<commit>")
+renv::install("toresbe/Copykat_python/r-package/copykat@openscpca-dropin")
 renv::snapshot()
 ```
 
@@ -33,7 +41,7 @@ which gives an entry like this one (no CopyKAT-R dependencies are needed any mor
   "RemoteUsername": "toresbe",
   "RemoteRepo": "Copykat_python",
   "RemoteSubdir": "r-package/copykat",
-  "RemoteRef": "<branch>",
+  "RemoteRef": "openscpca-dropin",
   "RemoteSha": "<commit>",
   "Requirements": ["Matrix", "R"]
 }
