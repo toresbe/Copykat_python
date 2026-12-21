@@ -432,6 +432,7 @@ def copykat(
 
         # Save gene-by-cell CNA results
         gene_anno = anno_mat2[anno_cols].reset_index(drop=True)
+        _stages.save("gene_by_cell", results_com, colnames=cell_cols_seg)
 
         step_start = time.perf_counter()
         _write_cna_csv(

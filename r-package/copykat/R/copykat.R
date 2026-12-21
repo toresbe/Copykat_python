@@ -56,6 +56,29 @@ copykat_backend <- function() {
 
 .read_lines <- function(path) readLines(path, encoding = "UTF-8", warn = FALSE)
 
+# write.table(x, file, sep = "\t", row.names = FALSE, quote = F), as CopyKAT-R writes its
+# matrices, with blocks of rows formatted in parallel. write.table formats every value
+# on its own, so the blocks joined in order are the same bytes as one call.
+.write_table <- function(x, file, n.cores) {
+  workers <- min(as.integer(n.cores), nrow(x) %/% 256L)
+  if (workers <= 1L || .Platform$OS.type != "unix") {
+    write.table(x, file, sep = "\t", row.names = FALSE, quote = F)
+    return(invisible())
+  }
+  bounds <- unique(round(seq(0, nrow(x), length.out = 4L * workers + 1L)))
+  parts <- paste0(file, ".part", seq_len(length(bounds) - 1L))
+  on.exit(unlink(parts), add = TRUE)
+  done <- parallel::mclapply(seq_along(parts), function(i) {
+    rows <- (bounds[i] + 1):bounds[i + 1]
+    write.table(x[rows, , drop = FALSE], parts[i], sep = "\t", row.names = FALSE, quote = F, col.names = i == 1L)
+    TRUE
+  }, mc.cores = workers, mc.preschedule = FALSE)
+  if (!all(vapply(done, isTRUE, logical(1)))) stop("copykat: writing ", file, " failed")
+  file.create(file)
+  if (!all(file.append(file, parts))) stop("copykat: writing ", file, " failed")
+  invisible()
+}
+
 # CopyKAT-R's default for rawmat, kept so the signature matches
 utils::globalVariables("rawdata")
 
@@ -126,9 +149,11 @@ copykat <- function(rawmat = rawdata, id.type = "S", cell.group = "", cell.line 
   colnames(mat.adj) <- cells
   CNAmat <- cbind(coords, mat.adj)
 
-  RNA.copycat <- read.delim(file.path(out_dir, "gene_by_cell.tsv"), check.names = FALSE, stringsAsFactors = FALSE)
-  write.table(RNA.copycat, paste(sample.name, names_for$gene_by_cell, sep = ""), sep = "\t", row.names = FALSE, quote = F)
-  rm(RNA.copycat)
+  gene_anno <- read.delim(file.path(out_dir, "gene_anno.tsv"), check.names = FALSE, stringsAsFactors = FALSE)
+  results.com <- .read_f64(file.path(out_dir, "gene_by_cell.f64"), nrow = nrow(gene_anno))
+  colnames(results.com) <- cells
+  .write_table(cbind(gene_anno, results.com), paste(sample.name, names_for$gene_by_cell, sep = ""), n.cores)
+  rm(gene_anno, results.com)
 
   merge <- as.matrix(read.table(file.path(out_dir, "hclust_merge.tsv"), colClasses = "integer"))
   dimnames(merge) <- NULL
@@ -153,13 +178,13 @@ copykat <- function(rawmat = rawdata, id.type = "S", cell.group = "", cell.line 
   if (genome == "hg20" && file.exists(file.path(out_dir, "bins.f64")) && !is.null(names_for$raw_bins)) {
     bins <- .read_f64(file.path(out_dir, "bins.f64"), nrow = nrow(coords))
     colnames(bins) <- cells
-    write.table(cbind(coords, bins), paste(sample.name, names_for$raw_bins, sep = ""), sep = "\t", row.names = FALSE, quote = F)
+    .write_table(cbind(coords, bins), paste(sample.name, names_for$raw_bins, sep = ""), n.cores)
     rm(bins)
   }
 
   # Cell-line mode: no calls --------------------------------------------------------
   if (cell.line == "yes") {
-    write.table(CNAmat, paste(sample.name, names_for$cell_line_final, sep = ""), sep = "\t", row.names = FALSE, quote = F)
+    .write_table(CNAmat, paste(sample.name, names_for$cell_line_final, sep = ""), n.cores)
     saveRDS(hcc, file = paste(sample.name, names_for$cell_line_clusters, sep = ""))
     reslts <- list(CNAmat, hcc)
     names(reslts) <- c("CNAmat", "hclustering")
@@ -186,7 +211,7 @@ copykat <- function(rawmat = rawdata, id.type = "S", cell.group = "", cell.line 
   write.table(res, paste(sample.name, "prediction.txt", sep = ""), sep = "\t", row.names = FALSE, quote = FALSE)
 
   final_name <- if (genome == "mm10") names_for$mm10_final else names_for$final
-  write.table(CNAmat, paste(sample.name, final_name, sep = ""), sep = "\t", row.names = FALSE, quote = F)
+  .write_table(CNAmat, paste(sample.name, final_name, sep = ""), n.cores)
 
   if (output.seg == "TRUE" && file.exists(file.path(out_dir, "CNA_results.seg"))) {
     file.copy(file.path(out_dir, "CNA_results.seg"), paste(sample.name, "CNA_results.seg", sep = ""), overwrite = TRUE)

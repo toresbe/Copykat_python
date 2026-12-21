@@ -182,7 +182,9 @@ def _pdist_euclidean(data: CellByFeature, n_cores: int = 1, block_bytes: int = 6
 
     data = np.ascontiguousarray(data, dtype=np.float64)
     dist = np.empty(n_samples * (n_samples - 1) // 2)
-    rows_per_block = max(1, block_bytes // (8 * n_samples))
+    # Enough blocks to keep every thread busy (the first rows have the most
+    # columns, so about four per thread), each block at most ``block_bytes``.
+    rows_per_block = max(1, min(block_bytes // (8 * n_samples), -(-n_samples // (4 * n_threads))))
     # Condensed offset of row i (its distances to j > i)
     row_start = np.concatenate([[0], np.cumsum(np.arange(n_samples - 1, 0, -1))])
 

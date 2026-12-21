@@ -109,9 +109,10 @@ ENV COPYKAT_PYTHON=/opt/copykat-py/bin/python
   and are ignored.
 - **`n.cores`** makes it faster but does not change results. CopyKAT-R's results
   do change with `n.cores > 1` (next section).
-- **Speed**: on the 302-cell sample bundled with this package, 24 s against
-  CopyKAT-R's 111 s, both on one core; on 2,000 cells, 42 s against 55 minutes
-  (`docs/profiles.md`). The gap grows with the number of cells.
+- **Speed**: on the 302-cell sample bundled with this package, 13 s with four
+  cores against CopyKAT-R's 111 s on one; a simulated 2,000-cell sample takes 28 s
+  end to end, R's file writing included, where CopyKAT-R needs about 55 minutes on
+  one core (`docs/profiles.md`). The gap grows with the number of cells.
 
 ## Why "the same calls" means CopyKAT-R with one core
 
@@ -151,14 +152,14 @@ on one core, this package on four):
 
 | Dataset | Cells | Call as in | Release | Calls differing | Max difference, CNAmat | CopyKAT-R | This package |
 |---|---|---|---|---|---|---|---|
-| Bundled sample | 302 | defaults | 1.1.0 | 0 | 4.0e-11 | 111 s | 24 s |
-| Bundled sample | 302 | defaults | 1.2.5 | 0 | 4.0e-11 | 111 s | 27 s |
-| Simulated, 60% tumour, reference | 300 | ETP-ALL-03 | 1.1.0 | 0 | 4.7e-12 | 85 s | 15 s |
-| Simulated, 70% tumour, 1/3 depth, reference | 300 | ETP-ALL-03 | 1.1.0 | 0 | 3.1e-11 | 81 s | 13 s |
-| Simulated, 20% tumour | 300 | ewings | 1.1.0 | 0 | 1.4e-11 | 89 s | 16 s |
-| Simulated, 60% tumour, reference | 300 | wilms-tumor-06, euclidean | 1.2.5 | 0 | 5.5e-11 | 85 s | 25 s |
-| Simulated, 70% tumour, 1/3 depth, reference | 300 | wilms-tumor-06, spearman | 1.2.5 | 0 | 5.4e-11 | 73 s | 22 s |
-| Simulated, 20% tumour | 300 | wilms-tumor-06, spearman | 1.2.5 | 0 | 5.9e-11 | 89 s | 27 s |
+| Bundled sample | 302 | defaults | 1.1.0 | 0 | 4.0e-11 | 111 s | 14 s |
+| Bundled sample | 302 | defaults | 1.2.5 | 0 | 4.0e-11 | 111 s | 13 s |
+| Simulated, 60% tumour, reference | 300 | ETP-ALL-03 | 1.1.0 | 0 | 4.7e-12 | 85 s | 8 s |
+| Simulated, 70% tumour, 1/3 depth, reference | 300 | ETP-ALL-03 | 1.1.0 | 0 | 3.1e-11 | 81 s | 9 s |
+| Simulated, 20% tumour | 300 | ewings | 1.1.0 | 0 | 1.4e-11 | 89 s | 10 s |
+| Simulated, 60% tumour, reference | 300 | wilms-tumor-06, euclidean | 1.2.5 | 0 | 5.5e-11 | 85 s | 13 s |
+| Simulated, 70% tumour, 1/3 depth, reference | 300 | wilms-tumor-06, spearman | 1.2.5 | 0 | 5.4e-11 | 73 s | 12 s |
+| Simulated, 20% tumour | 300 | wilms-tumor-06, spearman | 1.2.5 | 0 | 5.9e-11 | 89 s | 13 s |
 
 In every run the returned `prediction` data frame is `identical()` to CopyKAT-R's,
 the clustering has the same merges and leaf order, and every output file has the

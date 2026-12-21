@@ -15,7 +15,8 @@ Files written to ``--output`` (numbers as little-endian float64, column-major):
 ``prediction.txt``          one call per kept cell, same order (absent in cell-line mode)
 ``coords.tsv``              leading columns of ``CNAmat`` (bins, or genes for mm10)
 ``mat_adj.f64``             the final matrix (``mat.adj``)
-``gene_by_cell.tsv``        ``RNA.copycat``: gene annotation and ``results.com``
+``gene_anno.tsv``           ``RNA.copycat``'s gene annotation columns
+``gene_by_cell.f64``        ``results.com``, genes x cells
 ``bins.f64``                ``uber.mat.adj``, before the baseline adjustment (hg20)
 ``hclust_merge.tsv``        ``hcc$merge``, R's convention
 ``hclust_height.f64``       ``hcc$height``
@@ -35,8 +36,6 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 from scipy.io import mmread
-
-from copykat_py import _stages
 
 
 def linkage_to_hclust(Z: npt.ArrayLike) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -79,6 +78,12 @@ def _write_f64(path: Path, values: npt.ArrayLike) -> None:
 def _read_lines(path: Path) -> list[str]:
     with open(path, encoding="utf-8") as handle:
         return [line.rstrip("\n") for line in handle]
+
+
+def _read_leading_columns(path: Path, n: int) -> str:
+    """The first ``n`` tab-separated columns of every line of ``path``, verbatim."""
+    with open(path, encoding="utf-8") as handle:
+        return "".join("\t".join(line.split("\t", n)[:n]).rstrip("\n") + "\n" for line in handle)
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -149,7 +154,7 @@ def run(args: argparse.Namespace) -> None:
             profile="r",
             r_version=args.r_version,
             dump_stages=str(stages),
-            dump_stages_only={"bins"},
+            dump_stages_only={"bins", "gene_by_cell"},
         )
     finally:
         os.chdir(old_cwd)
@@ -171,9 +176,18 @@ def run(args: argparse.Namespace) -> None:
         )
         (out_dir / "prediction.txt").write_text("".join(f"{calls[c]}\n" for c in cells), encoding="utf-8")
 
-    shutil.move(work / f"{prefix}CNA_raw_results_gene_by_cell.txt", out_dir / "gene_by_cell.tsv")
+    # RNA.copycat: the annotation columns as this package wrote them (R reads them
+    # with read.delim, as before), and the values exactly, in binary.
+    gene_values = np.fromfile(stages / "gene_by_cell" / "values.f64", dtype="<f8")
+    gene_file = work / f"{prefix}CNA_raw_results_gene_by_cell.txt"
+    with open(gene_file, encoding="utf-8") as handle:
+        n_anno = len(handle.readline().rstrip("\n").split("\t")) - n_cells
+    anno = _read_leading_columns(gene_file, n_anno)
+    (out_dir / "gene_anno.tsv").write_text(anno, encoding="utf-8")
+    gene_values.tofile(out_dir / "gene_by_cell.f64")
+    del gene_values
     if (stages / "bins").exists():
-        _write_f64(out_dir / "bins.f64", _stages.load(stages / "bins")["values"])
+        shutil.move(stages / "bins" / "values.f64", out_dir / "bins.f64")
 
     merge, height, order = linkage_to_hclust(Z)
     np.savetxt(out_dir / "hclust_merge.tsv", merge, fmt="%d", delimiter="\t")

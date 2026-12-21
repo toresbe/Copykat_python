@@ -37,30 +37,43 @@ def _seed_state(seed: int) -> tuple[np.ndarray, np.ndarray]:
     return mt, mti
 
 
-@njit(cache=False)
-def _mt_genrand(mt: np.ndarray, mti: np.ndarray) -> float:
-    if mti[0] >= _N:
-        for kk in range(_N - _M):
-            y = (mt[kk] & _UPPER_MASK) | (mt[kk + 1] & _LOWER_MASK)
-            mt[kk] = mt[kk + _M] ^ (y >> np.uint32(1)) ^ (_MATRIX_A if (y & np.uint32(1)) else np.uint32(0))
-        for kk in range(_N - _M, _N - 1):
-            y = (mt[kk] & _UPPER_MASK) | (mt[kk + 1] & _LOWER_MASK)
-            mt[kk] = mt[kk + (_M - _N)] ^ (y >> np.uint32(1)) ^ (_MATRIX_A if (y & np.uint32(1)) else np.uint32(0))
-        y = (mt[_N - 1] & _UPPER_MASK) | (mt[0] & _LOWER_MASK)
-        mt[_N - 1] = mt[_M - 1] ^ (y >> np.uint32(1)) ^ (_MATRIX_A if (y & np.uint32(1)) else np.uint32(0))
-        mti[0] = 0
-    y = mt[mti[0]]
-    mti[0] += 1
+@njit(cache=True)
+def _mt_refill(mt: np.ndarray) -> None:
+    """MT_genrand's regeneration of all 624 words.
+
+    The masks are spelled as ``np.uint32`` literals here: module-level NumPy scalars
+    reach numba as 64-bit integers, and mixing those with ``uint32`` words makes
+    every operation widen. ``matrix_a * (y & 1)`` is the reference ``mag01[y & 1]``.
+    """
+    one = np.uint32(1)
+    upper = np.uint32(0x80000000)
+    lower = np.uint32(0x7FFFFFFF)
+    matrix_a = np.uint32(0x9908B0DF)
+    for kk in range(624 - 397):
+        y = (mt[kk] & upper) | (mt[kk + 1] & lower)
+        mt[kk] = mt[kk + 397] ^ (y >> one) ^ (matrix_a * (y & one))
+    for kk in range(624 - 397, 623):
+        y = (mt[kk] & upper) | (mt[kk + 1] & lower)
+        mt[kk] = mt[kk - 227] ^ (y >> one) ^ (matrix_a * (y & one))
+    y = (mt[623] & upper) | (mt[0] & lower)
+    mt[623] = mt[396] ^ (y >> one) ^ (matrix_a * (y & one))
+
+
+@njit(cache=True, inline="always")
+def unif_rand(mt: np.ndarray, mti: np.ndarray) -> float:
+    """R's ``unif_rand()``: ``MT_genrand()`` and ``fixup()``, in one function (numba
+    runs this several times faster than the same code split over two)."""
+    i = mti[0]
+    if i >= 624:
+        _mt_refill(mt)
+        i = 0
+    y = mt[i]
+    mti[0] = i + 1
     y ^= y >> np.uint32(11)
     y ^= (y << np.uint32(7)) & np.uint32(0x9D2C5680)
     y ^= (y << np.uint32(15)) & np.uint32(0xEFC60000)
     y ^= y >> np.uint32(18)
-    return float(y) * 2.3283064365386963e-10
-
-
-@njit(cache=False)
-def unif_rand(mt: np.ndarray, mti: np.ndarray) -> float:
-    x = _mt_genrand(mt, mti)
+    x = float(y) * 2.3283064365386963e-10
     if x <= 0.0:
         return 0.5 * _I2_32M1
     if (1.0 - x) <= 0.0:
@@ -68,7 +81,7 @@ def unif_rand(mt: np.ndarray, mti: np.ndarray) -> float:
     return x
 
 
-@njit(cache=False)
+@njit(cache=True, inline="always")
 def _qnorm(p: float) -> float:
     """qnorm5(p, 0, 1, lower_tail=TRUE, log_p=FALSE): Wichura's AS241, as in R."""
     q = p - 0.5
@@ -210,7 +223,7 @@ def _qnorm(p: float) -> float:
     return val
 
 
-@njit(cache=False)
+@njit(cache=True, inline="always")
 def norm_rand(mt: np.ndarray, mti: np.ndarray) -> float:
     big = 134217728.0  # 2^27
     u1 = unif_rand(mt, mti)
@@ -240,7 +253,7 @@ _EXP_Q = np.array(
 )
 
 
-@njit(cache=False)
+@njit(cache=True, inline="always")
 def exp_rand(mt: np.ndarray, mti: np.ndarray) -> float:
     q = _EXP_Q
     a = 0.0
@@ -268,7 +281,7 @@ def exp_rand(mt: np.ndarray, mti: np.ndarray) -> float:
     return a + umin * q[0]
 
 
-@njit(cache=False)
+@njit(cache=True, inline="always")
 def rgamma_one(mt: np.ndarray, mti: np.ndarray, a: float, scale: float) -> float:
     """One draw of R's ``rgamma(1, shape = a, scale = scale)`` (GS for a < 1, GD otherwise)."""
     sqrt32 = 5.656854
@@ -356,19 +369,19 @@ def rgamma_one(mt: np.ndarray, mti: np.ndarray, a: float, scale: float) -> float
     return scale * x * x
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _rgamma_fill(mt: np.ndarray, mti: np.ndarray, a: float, scale: float, out: np.ndarray) -> None:
     for i in range(out.shape[0]):
         out[i] = rgamma_one(mt, mti, a, scale)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _runif_fill(mt: np.ndarray, mti: np.ndarray, out: np.ndarray) -> None:
     for i in range(out.shape[0]):
         out[i] = unif_rand(mt, mti)
 
 
-@njit(cache=False)
+@njit(cache=True)
 def _rnorm_fill(mt: np.ndarray, mti: np.ndarray, mean: np.ndarray, sd: np.ndarray, out: np.ndarray) -> None:
     for i in range(out.shape[0]):
         out[i] = mean[i % mean.shape[0]] + sd[i % sd.shape[0]] * norm_rand(mt, mti)

@@ -25,7 +25,7 @@ from numba import njit, prange
 
 from copykat_py._medians import group_medians
 from copykat_py._types import ClusterLabels, GeneByCell
-from copykat_py.rcompat.rng import RRandom, rgamma_one
+from copykat_py.rcompat.rng import RRandom, _rgamma_fill
 from copykat_py.rcompat.rstats import ks_statistic, r_mean, r_sum
 from copykat_py.segmentation import SegmentationResult
 
@@ -103,9 +103,9 @@ def _draw_segments(mt, mti, shapes, rates, mc, out_means):  # type: ignore[no-un
     draws = np.empty(mc)
     for c in range(shapes.shape[1]):
         for s in range(shapes.shape[0]):
-            scale = 1.0 / rates[s]
-            for k in range(mc):
-                draws[k] = rgamma_one(mt, mti, shapes[s, c], scale)
+            # A separate fill loop: inlining the draw into this loop nest makes numba's
+            # code several times slower. The draws are the same.
+            _rgamma_fill(mt, mti, shapes[s, c], 1.0 / rates[s], draws)
             # R's mean(): a sum, then a correcting second pass
             total = 0.0
             for k in range(mc):
